@@ -27,6 +27,7 @@ def cmd_prepare(args: argparse.Namespace) -> None:
         encoding=args.encoding,
         val_fraction=args.val_fraction,
         max_chars=args.max_chars,
+        chunk_chars=args.chunk_chars,
     )
 
 
@@ -103,6 +104,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help="optionally truncate the corpus to this many characters",
+    )
+    prepare.add_argument(
+        "--chunk-chars",
+        type=int,
+        default=5_000_000,
+        help="tokenize the corpus in chunks of this size (0 = all at once)",
     )
     prepare.set_defaults(func=cmd_prepare)
 

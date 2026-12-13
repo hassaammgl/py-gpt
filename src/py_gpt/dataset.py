@@ -19,6 +19,37 @@ from .tokenizer import (
 SEPARATOR = "\n\n"
 META_FILE = "meta.json"
 TOKENIZER_FILE = "tokenizer.json"
+TOKENS_PER_REPORT = 5_000_000
+
+
+def _iter_text_chunks(text: str, chunk_chars: int | None):
+    """Yield manageable pieces of ``text``, preferring to cut at a newline."""
+    if not chunk_chars or chunk_chars <= 0 or len(text) <= chunk_chars:
+        yield text
+        return
+
+    start, total = 0, len(text)
+    while start < total:
+        end = min(start + chunk_chars, total)
+        if end < total:
+            newline = text.rfind("\n", start, end)
+            if newline > start:
+                end = newline + 1
+        yield text[start:end]
+        start = end
+
+
+def _copy_stream(src, dst, count: int | None = None, buffer_size: int = 1 << 20) -> None:
+    """Copy ``count`` bytes (or everything) from ``src`` to ``dst``."""
+    remaining = count
+    while remaining is None or remaining > 0:
+        size = buffer_size if remaining is None else min(buffer_size, remaining)
+        block = src.read(size)
+        if not block:
+            break
+        dst.write(block)
+        if remaining is not None:
+            remaining -= len(block)
 
 
 def find_text_files(data_dir: str | Path) -> list[Path]:
@@ -50,6 +81,7 @@ def prepare_dataset(
     encoding: str = DEFAULT_ENCODING,
     val_fraction: float = 0.1,
     max_chars: int | None = None,
+    chunk_chars: int | None = 5_000_000,
     verbose: bool = True,
 ) -> dict:
     """Tokenize the corpus and write ``train.bin``, ``val.bin`` and metadata."""
@@ -83,18 +115,39 @@ def prepare_dataset(
             f"(vocab size {tokenizer.vocab_size:,})..."
         )
 
-    ids = tokenizer.encode(text)
-    total = len(ids)
+    # Tokenize in chunks and write straight to disk: long corpora never have to
+    # fit in RAM as one giant Python list of token ids.
+    dtype = np.uint16 if tokenizer.vocab_size < 2**16 else np.uint32
+    all_path = out_path / "_all.bin"
+    total = 0
+    last_reported = 0
+
+    with open(all_path, "wb") as handle:
+        for chunk in _iter_text_chunks(text, chunk_chars):
+            chunk_ids = tokenizer.encode(chunk)
+            if not chunk_ids:
+                continue
+            np.asarray(chunk_ids, dtype=dtype).tofile(handle)
+            total += len(chunk_ids)
+            if verbose and total - last_reported >= TOKENS_PER_REPORT:
+                print(f"  tokenized {total:,} tokens...")
+                last_reported = total
+
     split = int(total * (1.0 - val_fraction))
     if split < 2 or total - split < 2:
+        all_path.unlink(missing_ok=True)
         raise ValueError(
             "not enough tokens to create a train/val split; add more text or "
             "lower val_fraction"
         )
 
-    dtype = np.uint16 if tokenizer.vocab_size < 2**16 else np.uint32
-    np.asarray(ids[:split], dtype=dtype).tofile(out_path / "train.bin")
-    np.asarray(ids[split:], dtype=dtype).tofile(out_path / "val.bin")
+    split_bytes = split * np.dtype(dtype).itemsize
+    with open(all_path, "rb") as source:
+        with open(out_path / "train.bin", "wb") as target:
+            _copy_stream(source, target, split_bytes)
+        with open(out_path / "val.bin", "wb") as target:
+            _copy_stream(source, target)
+    all_path.unlink(missing_ok=True)
     save_tokenizer(tokenizer, out_path / TOKENIZER_FILE)
 
     meta = {

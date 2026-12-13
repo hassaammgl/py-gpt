@@ -36,6 +36,19 @@ uv pip install torch --index-url https://download.pytorch.org/whl/cu124
 `tiktoken` downloads the encoding file on first use (cached afterwards), so the
 first `prepare` run needs network access.
 
+### Google Colab
+
+`colab.ipynb` (in the repo root) runs the whole pipeline on Colab: it installs the
+project, mounts Drive for data/checkpoints, prepares the dataset, trains on GPU
+and samples. Recommended starting point on a free T4:
+
+```text
+--preset small --block-size 256 --batch-size 8 --grad-accum 16
+```
+
+Checkpoints are written to Drive, so re-running the train cell after a
+disconnect resumes from `latest.pt`.
+
 ## 1. Add your data
 
 ```bash
@@ -64,6 +77,9 @@ uv run py-gpt prepare --encoding gpt2
 
 # validation split / corpus truncation
 uv run py-gpt prepare --val-fraction 0.05 --max-chars 2000000
+
+# tokenize in smaller chunks (default 5,000,000 chars; 0 = whole corpus at once)
+uv run py-gpt prepare --chunk-chars 1000000
 ```
 
 The chosen encoding and vocabulary size are recorded in `meta.json`, and the
@@ -124,6 +140,8 @@ uv run py-gpt sample --ckpt out/best.pt \
 - `requires-python >= 3.10`; the layout uses `src/` + `uv_build`.
 - `cl100k_base` has more than 65535 tokens, so prepared files use `uint32`
   (smaller encodings such as `gpt2` use `uint16`).
+- `prepare` tokenizes in chunks and writes straight to disk, so large corpora do
+  not need to fit in RAM as one giant list of ids.
 - Validation loss is measured on random validation batches with dropout disabled;
   it is a noisy but useful signal.
 - On CPU start with `--preset tiny --max-steps 500` to make sure the pipeline
