@@ -1,0 +1,21 @@
+[project]
+name = "py-gpt"
+version = "0.1.0"
+description = "A from-scratch GPT trained on every .txt file in your data folder"
+readme = "README.md"
+authors = [
+    { name = "hassaammgl", email = "h455a4mmehtab@gmail.com" }
+]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "tiktoken>=0.7",
+    "torch>=2.2",
+]
+
+[project.scripts]
+py-gpt = "py_gpt.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
