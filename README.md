@@ -2,15 +2,19 @@
 
 A complete, from-scratch GPT (decoder-only transformer) in PyTorch. Every
 `*.txt` file inside `data/` becomes the training dataset. Tokenization uses the
-GPT-2 BPE encoding from [`tiktoken`](https://github.com/openai/tiktoken), so the
-vocabulary is the same 50k-token one GPT-2 used.
+**GPT-4 BPE encoding** (`cl100k_base`, 100277 tokens) from
+[`tiktoken`](https://github.com/openai/tiktoken); any other tiktoken encoding can
+be selected with `--encoding`.
+
+Everything runs through [`uv`](https://docs.astral.sh/uv/) — no manual virtualenv
+or pip steps needed.
 
 ## What's inside
 
 | File | Purpose |
 | --- | --- |
 | `src/py_gpt/config.py` | `GPTConfig`, `TrainConfig`, model presets |
-| `src/py_gpt/tokenizer.py` | `tiktoken` GPT-2 tokenizer wrapper |
+| `src/py_gpt/tokenizer.py` | `tiktoken` GPT-4 tokenizer wrapper |
 | `src/py_gpt/dataset.py` | scans `data/**/*.txt`, builds `train.bin` / `val.bin`, batching |
 | `src/py_gpt/model.py` | GPT-2 style model: causal self-attention, KV cache, sampling |
 | `src/py_gpt/train.py` | training loop: AdamW, cosine LR, AMP, grad accumulation, checkpoints |
@@ -23,13 +27,7 @@ vocabulary is the same 50k-token one GPT-2 used.
 uv sync
 ```
 
-or with pip:
-
-```bash
-pip install -e .
-```
-
-Install CUDA torch from the PyTorch index if you want GPU training, e.g.:
+For GPU training install the CUDA build of torch once (uv will remember it):
 
 ```bash
 uv pip install torch --index-url https://download.pytorch.org/whl/cu124
@@ -51,20 +49,21 @@ split into train/validation tokens (90/10 by default).
 ## 2. Prepare the dataset
 
 ```bash
-python -m py_gpt prepare --data-dir data --out-dir data/prepared
+uv run py-gpt prepare --data-dir data --out-dir data/prepared
+# equivalent: uv run python -m py_gpt prepare
 ```
 
-This tokenizes the corpus with the `gpt2` tiktoken encoding and writes
+This tokenizes the corpus with `cl100k_base` and writes
 `data/prepared/{train.bin,val.bin,tokenizer.json,meta.json}`.
 
 Useful flags:
 
 ```bash
-# a different tiktoken encoding (default is gpt2, 50257 tokens)
-python -m py_gpt prepare --encoding cl100k_base
+# the original GPT-2 vocabulary instead of GPT-4's
+uv run py-gpt prepare --encoding gpt2
 
 # validation split / corpus truncation
-python -m py_gpt prepare --val-fraction 0.05 --max-chars 2000000
+uv run py-gpt prepare --val-fraction 0.05 --max-chars 2000000
 ```
 
 The chosen encoding and vocabulary size are recorded in `meta.json`, and the
@@ -73,7 +72,7 @@ model's vocabulary is taken from there automatically.
 ## 3. Train
 
 ```bash
-python -m py_gpt train --preset tiny --max-steps 3000
+uv run py-gpt train --preset tiny --max-steps 3000
 ```
 
 Outputs go to `out/`:
@@ -98,7 +97,7 @@ Useful flags:
 --no-resume                              # start over, ignore out/latest.pt
 ```
 
-Presets (vocab size comes from the prepared dataset, e.g. 50257 for `gpt2`):
+Presets (vocab size comes from the prepared dataset: 100277 for `cl100k_base`):
 
 | preset | layers | heads | width | context |
 | --- | --- | --- | --- | --- |
@@ -110,7 +109,7 @@ Presets (vocab size comes from the prepared dataset, e.g. 50257 for `gpt2`):
 ## 4. Generate
 
 ```bash
-python -m py_gpt sample --ckpt out/best.pt \
+uv run py-gpt sample --ckpt out/best.pt \
     --prompt "Once upon a time" \
     --max-new-tokens 300 \
     --temperature 0.8 --top-k 50 --top-p 0.95
@@ -123,7 +122,8 @@ python -m py_gpt sample --ckpt out/best.pt \
 ## Notes
 
 - `requires-python >= 3.10`; the layout uses `src/` + `uv_build`.
-- Prepared token files are `uint16` (or `uint32` for encodings above 65535 tokens).
+- `cl100k_base` has more than 65535 tokens, so prepared files use `uint32`
+  (smaller encodings such as `gpt2` use `uint16`).
 - Validation loss is measured on random validation batches with dropout disabled;
   it is a noisy but useful signal.
 - On CPU start with `--preset tiny --max-steps 500` to make sure the pipeline

@@ -7,6 +7,7 @@ import argparse
 from .config import MODEL_PRESETS, TrainConfig
 from .dataset import prepare_dataset
 from .generate import generate_text, load_checkpoint
+from .tokenizer import DEFAULT_ENCODING
 from .train import run_training
 
 
@@ -93,8 +94,8 @@ def build_parser() -> argparse.ArgumentParser:
     prepare.add_argument("--out-dir", default="data/prepared", help="where prepared files are written")
     prepare.add_argument(
         "--encoding",
-        default="gpt2",
-        help="tiktoken encoding: gpt2 (default), cl100k_base, p50k_base, o200k_base, ...",
+        default=DEFAULT_ENCODING,
+        help="tiktoken encoding: cl100k_base (GPT-4, default), gpt2, p50k_base, o200k_base, ...",
     )
     prepare.add_argument("--val-fraction", type=float, default=0.1, help="fraction of tokens used for validation")
     prepare.add_argument(

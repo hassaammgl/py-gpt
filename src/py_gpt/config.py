@@ -11,7 +11,7 @@ class GPTConfig:
     """Architecture hyper-parameters of the decoder-only transformer."""
 
     block_size: int = 256
-    vocab_size: int = 50257
+    vocab_size: int = 100277
     n_layer: int = 6
     n_head: int = 6
     n_embd: int = 384

@@ -1,8 +1,8 @@
 """GPT tokenizer backed by ``tiktoken``.
 
-By default the GPT-2 BPE encoding (``gpt2``, 50257 tokens) is used, which is the
-same vocabulary GPT-2 was trained with. Any other tiktoken encoding can be
-selected with ``--encoding`` (e.g. ``cl100k_base`` for GPT-4 style tokenization).
+By default the GPT-4 BPE encoding (``cl100k_base``, 100277 tokens) is used. Any
+other tiktoken encoding can be selected with ``--encoding`` (for example ``gpt2``
+for the original 50257-token GPT-2 vocabulary).
 
 The encoding name is stored in the prepared dataset metadata and inside every
 checkpoint, so training and sampling always agree on the vocabulary.
@@ -16,7 +16,7 @@ from typing import Sequence
 
 import tiktoken
 
-DEFAULT_ENCODING = "gpt2"
+DEFAULT_ENCODING = "cl100k_base"
 
 
 class Tokenizer:
@@ -51,7 +51,7 @@ def get_tokenizer(encoding_name: str = DEFAULT_ENCODING) -> Tokenizer:
     except ValueError as exc:
         raise ValueError(
             f"unknown tiktoken encoding {encoding_name!r}. "
-            "Try gpt2, cl100k_base, p50k_base or o200k_base."
+            "Try cl100k_base (GPT-4), gpt2, p50k_base or o200k_base."
         ) from exc
 
 
